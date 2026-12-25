@@ -58,9 +58,12 @@ const NamsaSSO = (() => {
     box.style.cssText = "font-family:system-ui,sans-serif;max-width:460px;margin:12vh auto;padding:26px;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.14);text-align:center;color:#0a1f2c";
     const h = document.createElement("h2"); h.textContent = mismatch ? "Different student ID" : "Identity check";
     const p = document.createElement("p"); p.textContent = msg; p.style.cssText = "line-height:1.5;margin:12px 0 18px";
-    const a = document.createElement("a"); a.textContent = "Back to the NAMSA-PU portal"; a.href = (cfg && cfg.mainUrl) || "/"; a.target = "_top";
+    const a = document.createElement("a"); a.textContent = "Back to committees"; a.href = (cfg && cfg.mainUrl) || "/"; a.target = "_top";
     a.style.cssText = "display:inline-block;background:#047857;color:#fff;padding:10px 20px;border-radius:999px;font-weight:700;text-decoration:none";
     box.append(h, p, a); document.body.append(box);
+    if (mismatch && cfg) setTimeout(() => {          // a different student ID: send them back to the main page
+      try { window.top.location.href = cfg.mainUrl; } catch (e) { location.href = cfg.mainUrl; }
+    }, 4000);
   }
   async function signOutAndBlock(msg, mismatch) {
     try { if (sb) await sb.auth.signOut(); } catch (e) {}
