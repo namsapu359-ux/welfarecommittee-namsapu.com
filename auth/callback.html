@@ -4,22 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Signing you in…</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <style>
   body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f3f9fa;color:#0a1f2c}
   .box{background:#fff;padding:28px 32px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.1);max-width:440px;text-align:center;line-height:1.5}
   a{color:#047857;font-weight:700}
+  .back{position:fixed;top:12px;left:12px}
   .spin{width:28px;height:28px;border:4px solid #d3e7da;border-top-color:#047857;border-radius:50%;margin:0 auto 12px;animation:r 1s linear infinite}
   @keyframes r{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
+<a class="back" href="https://namsapu.com/" target="_top">&lsaquo; Back to committees</a>
 <div class="box" id="box"><div class="spin"></div><b id="msg">Signing you in…</b></div>
 <script>
-/* ===== EDIT THESE TWO LINES ONLY (this committee's own Supabase project) ===== */
+/* ===== This committee's Supabase project: must match namsa-sso.js ===== */
 const SUPABASE_URL = "https://czuelcaucmzgaosgufyq.supabase.co";
 const SUPABASE_KEY = "sb_publishable_wTtiQl8Sd1dIcBMuNnFZbw_EGPaSRja";
-/* ============================================================================ */
+/* ====================================================================== */
 const MAIN_ORIGINS = ["https://namsapu.com", "https://www.namsapu.com", "https://namsapu359-ux.github.io"];   // every address the portal can be opened from
 const MAIN_URL     = "https://namsapu.com/";                                                                    // the portal page
 const HOME_URL    = "../index.html";                                    // this committee's home page
@@ -33,12 +35,10 @@ const HOME_URL    = "../index.html";                                    // this 
     box.innerHTML = "";
     const b = document.createElement("b"); b.textContent = "Could not open the committee";
     const p = document.createElement("p"); p.textContent = text;
-    const a = document.createElement("a"); a.textContent = "Go back to the NAMSA-PU portal"; a.href = MAIN_URL; a.target = "_top";
+    const a = document.createElement("a"); a.textContent = "Back to committees"; a.href = MAIN_URL; a.target = "_top";
     box.append(b, p, a);
   }
   if (typeof supabase === "undefined") return problem("The Supabase library did not load. Check your internet connection and try again.");
-  if (SUPABASE_URL.includes("THIS-COMMITTEES") || SUPABASE_KEY.includes("THIS-COMMITTEES"))
-    return problem("This page is not set up yet. Open auth/callback.html on GitHub and replace the two lines marked EDIT with this committee's Supabase link and public key.");
 
   const watchdog = setTimeout(() => problem("This is taking too long (stuck at: " + step + "). Go back to the portal and try again."), 25000);
 
