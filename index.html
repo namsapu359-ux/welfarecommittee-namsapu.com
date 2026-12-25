@@ -375,9 +375,13 @@ footer.foot a{color:var(--brand)}
 <main id="app" tabindex="-1"></main>
 <footer class="foot"><div class="wrap" id="foot"></div></footer>
 
-<script src="config.js"></script>
-<script src="supabase.js"></script>
-<script>if(!window.supabase){document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"><\/script>')}</script>
+<script>
+window.NAMSA_CONFIG = {
+  url: "https://czuelcaucmzgaosgufyq.supabase.co",
+  key: "sb_publishable_wTtiQl8Sd1dIcBMuNnFZbw_EGPaSRja"
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
 <script>
 /* ---------- storage helpers (every call guarded) ---------- */
 /* Connection settings come from config.js. They are public values (the project address and the publishable key).
