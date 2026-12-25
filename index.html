@@ -3,6 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
+<script>
+/* Staff pages use their own sign-in, so the student check is off there. Moving in or out reloads the page. */
+(function(){
+  function staff(){return /^#\/(admin|recovery)|type=recovery/.test(location.hash)}
+  var was=staff();window.NAMSA_MANUAL=was;
+  addEventListener('hashchange',function(){if(staff()!==was)location.reload()});
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
+<script src="namsa-sso.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pentecost University Nursing and Midwifery Student Association (NAMSA) - Welfare</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -361,6 +371,7 @@ footer.foot a{color:var(--brand)}
 <a class="skip" href="#app">Skip to content</a>
 <div class="proto" id="protoBanner" role="note"><div class="wrap"><span aria-hidden="true">&#9888;</span><span><b>Design prototype.</b> Everything you enter is saved only on this device and is not sent to anyone. Before real use, the site must be connected to a secure server (see the setup plan).</span></div></div>
 <div class="adtop" id="adtop" style="display:none"></div>
+<div style="background:var(--surface);padding:6px 18px"><a class="btn ghost small" href="https://namsapu.com/" target="_top">&lsaquo; Back to committees</a></div>
 <header class="top">
   <div class="wrap">
     <div class="bar">
@@ -381,7 +392,6 @@ window.NAMSA_CONFIG = {
   key: "sb_publishable_wTtiQl8Sd1dIcBMuNnFZbw_EGPaSRja"
 };
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
 <script>
 /* ---------- storage helpers (every call guarded) ---------- */
 /* Connection settings come from config.js. They are public values (the project address and the publishable key).
@@ -2677,7 +2687,7 @@ function restoreBackup(){
 
 /* theme follows device; start */
 async function boot(){
-  if(window.top!==window.self){try{window.top.location=window.self.location}catch(e){document.body.innerHTML=''}return}
+  if(window.top!==window.self&&(window.NAMSA_MANUAL||!window.NamsaSSO)){try{window.top.location=window.self.location}catch(e){document.body.innerHTML=''}return}
   if(!location.hash)location.hash='#/home';
   if(CONFIG_ERR){var pe=$('protoBanner');if(pe){pe.style.display='';pe.style.background='#fdecea';pe.style.color='#7a0f0a';pe.innerHTML='<div class="wrap"><b>The website could not connect to its database.</b> Please do not submit a request right now. Call the welfare numbers instead, or try again later.</div>'}}
   if(LIVE){
