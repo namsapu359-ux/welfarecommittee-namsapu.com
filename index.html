@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
+<script>
+/* Staff pages use their own sign-in, so the student check is off there. Moving in or out reloads the page. */
+(function(){
+  function staff(){return /^#\/(admin|recovery)|type=recovery/.test(location.hash)}
+  var was=staff();window.NAMSA_MANUAL=was;
+  addEventListener('hashchange',function(){if(staff()!==was)location.reload()});
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
+<script src="namsa-sso.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pentecost University Nursing and Midwifery Student Association (NAMSA) - Welfare</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -838,12 +847,44 @@ function openPic(id){
 VIEWS.privacy=function(){return '<section class="blk"><div class="wrap"><h1>Privacy policy</h1>'+sections(C.privacy)+'</div></section>'};
 VIEWS.contact=function(){return '<section class="blk"><div class="wrap"><h1>Contact NAMSA Welfare</h1><div class="card">'+contactBlock()+'</div></div></section>'};
 
+/* ---------- step 1: your details (name and ID come from the main site) ---------- */
+function detailsView(){
+  var st=window.NAMSA_STUDENT||{};
+  return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Request support</h1><form onsubmit="return saveDetails(event)" novalidate>'
+    +'<label for="sid">Student ID</label><input type="text" id="sid" value="'+esc(st.label||'')+'" autocapitalize="characters" required>'
+    +'<label for="fn">Your name</label><input type="text" id="fn" autocomplete="name" value="'+esc(st.name||'')+'" required>'
+    +'<label for="lv">Class / level</label><select id="lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select>'
+    +'<p id="derr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Continue</button></form></div></section>';
+}
+function sameStudent(id){
+  if(!window.NAMSA_STUDENT)return true;
+  try{NamsaSSO.assertSameId(id);return true}catch(x){state.details=null;return false}
+}
+function saveDetails(e){
+  e.preventDefault();
+  var d={};['sid','fn','lv'].forEach(function(id){d[id]=$(id).value.trim()});
+  if(!sameStudent(d.sid))return false;
+  var err=[];
+  if(!d.sid)err.push('Enter your student ID.');
+  if(!d.fn)err.push('Enter your name.');
+  if(!d.lv)err.push('Choose your class or level.');
+  if(err.length){$('derr').innerHTML=err.map(esc).join('<br>');return false}
+  state.details=d;render();window.scrollTo(0,0);return false;
+}
+function editDetails(){
+  var d=state.details;state.details=null;state.cat=null;render();
+  if(d)Object.keys(d).forEach(function(id){if($(id))$(id).value=d[id]});
+}
+
 /* ---------- report form ---------- */
 VIEWS.report=function(){
   if(state.done)return confirmView();
+  var st=window.NAMSA_STUDENT;
+  if(LIVE&&!st)return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Request support</h1><p>Please open this committee from the NAMSA-PU portal.</p><p class="hint">'+(window.NamsaSSO?'Reason F: your sign-in is still being checked, or this is the staff view. Refresh from the portal.':'Reason G: the file namsa-sso.js did not load. It must be beside index.html.')+'</p></div></section>';
+  if(!state.details)return detailsView();
   if(!state.cat){
     if(location.hash.indexOf('?issue')>-1){var f=C.categories.filter(function(k){return /issue/i.test(k.label)})[0];if(f){state.cat=f.id;return VIEWS.report()}}
-    return '<section class="blk"><div class="wrap" style="max-width:640px"><h1>Request support</h1><p>What do you need help with?</p><div class="opts">'
+    return '<section class="blk"><div class="wrap" style="max-width:640px"><h1>Request support type</h1><p>What do you need help with?</p><button class="btn ghost small" onclick="editDetails()">Change my details</button><div class="opts">'
     +C.categories.map(function(k){return '<button class="opt" onclick="pickCat(\''+k.id+'\')"><span>'+esc(k.label)+'</span>'+(k.emergency?'<span class="tag">Emergency</span>':'<span aria-hidden="true">&rsaquo;</span>')+'</button>'}).join('')
     +'</div><div class="note" style="margin-top:18px">Your information is seen only by authorised Welfare Committee administrators, for welfare purposes. It is never shown publicly. Please read the <a href="#/standing-orders">Standing Orders</a> before you apply.</div></div></section>';
   }
@@ -857,12 +898,10 @@ VIEWS.report=function(){
   if(k.subs.length){h+='<label for="sub">Which applies?</label><select id="sub" required><option value="">Choose one</option>'+k.subs.map(function(s){return '<option'+(state.sub===s?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select>'}
   if(k.anon){h+='<div class="check"><input type="checkbox" id="anon" '+(state.anon?'checked':'')+' onchange="toggleAnon(this.checked)"><label for="anon" style="margin:0">Report anonymously</label></div>'}
   if(anon){h+='<div class="note">Anonymous reports limit our ability to contact you or give direct help. Save your reference number to see any update.</div>'}
-  else{
-    h+='<div class="row two"><div><label for="fn">Full name</label><input type="text" id="fn" autocomplete="name" required></div><div><label for="sid">Student / member ID</label><input type="text" id="sid" autocapitalize="characters" required></div></div>'
-    +'<div class="row two"><div><label for="ph">Phone number</label><input type="tel" id="ph" autocomplete="tel" inputmode="tel" required></div><div><label for="em">Email <span class="hint">(to receive your tracking code)</span></label><input type="email" id="em" autocomplete="email"></div></div>'
-    +'<div class="row two"><div><label for="pg">Programme / department</label><input type="text" id="pg" required></div><div><label for="lv">Class / level</label><select id="lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select></div></div>'
-    +'<label for="cm">Preferred contact method</label><select id="cm"><option>Phone call</option><option>WhatsApp</option><option>SMS</option><option>Email</option></select>';
-  }
+  if(!anon){h+='<label for="ph">Phone number</label><input type="tel" id="ph" autocomplete="tel" inputmode="tel" required>'
+    +'<label for="em">Email <span class="hint">(optional)</span></label><input type="email" id="em" autocomplete="email">'
+    +'<label for="pg">Programme / department</label><input type="text" id="pg" required>'
+    +'<label for="cm">Preferred contact method</label><select id="cm"><option>Phone call</option><option>WhatsApp</option><option>SMS</option><option>Email</option></select>'}
   h+='<label for="ds">Describe the situation <span class="hint">(share only what we need)</span></label><textarea id="ds" required></textarea>';
   if(k.amount){h+='<label for="am">Amount requested (GHS)</label><input type="number" id="am" min="0" inputmode="decimal">'}
   if(k.docs){h+='<label for="fl">Supporting documents <span class="hint">(PDF, JPG or PNG, each file up to 200 KB. Compress larger files first)</span></label><input type="file" id="fl" multiple accept=".pdf,.jpg,.jpeg,.png" style="width:100%;padding:10px;border:2px dashed var(--line);border-radius:12px;background:var(--surface)">'}
@@ -879,7 +918,8 @@ function submitReport(e){
   if(CONFIG_ERR){$('ferr').textContent='We cannot send requests right now because the website could not connect. Please call the welfare numbers instead.';return false}
   var k=C.categories.filter(function(x){return x.id===state.cat})[0];
   var anon=state.anon&&k.anon;
-  function v(id){var el=$(id);return el?el.value.trim():''}
+  function v(id){var el=$(id);return el?el.value.trim():((state.details||{})[id]||'')}
+  if(!anon&&!sameStudent(v('sid'))){render();return false}
   if(v('hp'))return false; /* spam trap */
   if(Date.now()-(state.formT||0)<3000){$('ferr').textContent='Please wait a moment, then tap Submit again.';return false}
   var err=[];
@@ -2326,6 +2366,7 @@ function restoreBackup(){
 
 /* theme follows device; start */
 async function boot(){
+  if(window.top!==window.self&&window.NAMSA_MANUAL){   /* student pages stay inside the portal, under its NAMSA-PU bar */try{window.top.location=window.self.location}catch(e){document.body.innerHTML=''}return}
   if(!location.hash)location.replace('#/home');
   if(CONFIG_ERR){var pe=$('protoBanner');if(pe){pe.style.display='';pe.style.background='#fdecea';pe.style.color='#7a0f0a';pe.innerHTML='<div class="wrap"><b>The website could not connect to its database.</b> Please do not submit a request right now. Call the welfare numbers instead, or try again later.</div>'}}
   if(LIVE){
@@ -2338,8 +2379,12 @@ async function boot(){
 VIEWS.login=VIEWS.register=VIEWS.account=function(){return VIEWS.report()};   /* old links open the request form */
 document.addEventListener('click',function(e){
   var a=e.target.closest&&e.target.closest('a[href^="#/"]');
-  if(a&&!e.defaultPrevented){e.preventDefault();location.replace(a.getAttribute('href'))}
+  if(a&&!e.defaultPrevented){e.preventDefault();
+    var to=a.getAttribute('href');
+    if(to.indexOf('#/report')===0){state.details=null;state.cat=null;state.done=null;if(location.hash===to)render()}
+   location.replace(a.getAttribute('href'))}
 });
+document.addEventListener('namsa-ready',function(){render()});
 boot();
 </script>
 </body>
