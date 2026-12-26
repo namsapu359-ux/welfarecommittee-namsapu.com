@@ -851,7 +851,7 @@ VIEWS.contact=function(){return '<section class="blk"><div class="wrap"><h1>Cont
 VIEWS.report=function(){
   if(state.done)return confirmView();
   var st=window.NAMSA_STUDENT;
-  if(LIVE&&!st)return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Request support</h1><p>Please open this committee from the NAMSA-PU portal.</p></div></section>';
+  if(LIVE&&!st)return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Request support</h1><p>Please open this committee from the NAMSA-PU portal.</p><p class="hint">'+(window.NamsaSSO?'Reason F: your sign-in is still being checked, or this is the staff view. Refresh from the portal.':'Reason G: the file namsa-sso.js did not load. It must be beside index.html.')+'</p></div></section>';
   if(!state.cat){
     if(location.hash.indexOf('?issue')>-1){var f=C.categories.filter(function(k){return /issue/i.test(k.label)})[0];if(f){state.cat=f.id;return VIEWS.report()}}
     return '<section class="blk"><div class="wrap" style="max-width:640px"><h1>Request support</h1><p>What do you need help with?</p><div class="opts">'
