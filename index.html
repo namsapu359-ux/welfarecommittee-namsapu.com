@@ -3,16 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<script>
-/* Staff pages use their own sign-in, so the student check is off there. Moving in or out reloads the page. */
-(function(){
-  function staff(){return /^#\/(admin|recovery)|type=recovery/.test(location.hash)}
-  var was=staff();window.NAMSA_MANUAL=was;
-  addEventListener('hashchange',function(){if(staff()!==was)location.reload()});
-})();
-</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
-<script src="namsa-sso.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pentecost University Nursing and Midwifery Student Association (NAMSA) - Welfare</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -850,8 +841,6 @@ VIEWS.contact=function(){return '<section class="blk"><div class="wrap"><h1>Cont
 /* ---------- report form ---------- */
 VIEWS.report=function(){
   if(state.done)return confirmView();
-  var st=window.NAMSA_STUDENT;
-  if(LIVE&&!st)return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Request support</h1><p>Please open this committee from the NAMSA-PU portal.</p><p class="hint">'+(window.NamsaSSO?'Reason F: your sign-in is still being checked, or this is the staff view. Refresh from the portal.':'Reason G: the file namsa-sso.js did not load. It must be beside index.html.')+'</p></div></section>';
   if(!state.cat){
     if(location.hash.indexOf('?issue')>-1){var f=C.categories.filter(function(k){return /issue/i.test(k.label)})[0];if(f){state.cat=f.id;return VIEWS.report()}}
     return '<section class="blk"><div class="wrap" style="max-width:640px"><h1>Request support</h1><p>What do you need help with?</p><div class="opts">'
@@ -868,12 +857,8 @@ VIEWS.report=function(){
   if(k.subs.length){h+='<label for="sub">Which applies?</label><select id="sub" required><option value="">Choose one</option>'+k.subs.map(function(s){return '<option'+(state.sub===s?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select>'}
   if(k.anon){h+='<div class="check"><input type="checkbox" id="anon" '+(state.anon?'checked':'')+' onchange="toggleAnon(this.checked)"><label for="anon" style="margin:0">Report anonymously</label></div>'}
   if(anon){h+='<div class="note">Anonymous reports limit our ability to contact you or give direct help. Save your reference number to see any update.</div>'}
-  else if(ME){
-    h+='<div class="note ok">Reporting as <b>'+esc(ME.full_name)+'</b> (Student ID '+esc(ME.student_id)+'). Your details come from your account, so you do not need to type them again.</div>'
-    +'<label for="lv">Your level</label><select id="lv" required><option value="">Choose your level</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select>';
-  }
   else{
-    h+='<div class="row two"><div><label for="fn">Full name</label><input type="text" id="fn" autocomplete="name" value="'+esc((window.NAMSA_STUDENT||{}).name||'')+'"'+' required></div><div><label for="sid">Student / member ID</label><input type="text" id="sid" value="'+esc((window.NAMSA_STUDENT||{}).label||'')+'" required></div></div>'
+    h+='<div class="row two"><div><label for="fn">Full name</label><input type="text" id="fn" autocomplete="name" required></div><div><label for="sid">Student / member ID</label><input type="text" id="sid" autocapitalize="characters" required></div></div>'
     +'<div class="row two"><div><label for="ph">Phone number</label><input type="tel" id="ph" autocomplete="tel" inputmode="tel" required></div><div><label for="em">Email <span class="hint">(to receive your tracking code)</span></label><input type="email" id="em" autocomplete="email"></div></div>'
     +'<div class="row two"><div><label for="pg">Programme / department</label><input type="text" id="pg" required></div><div><label for="lv">Class / level</label><select id="lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select></div></div>'
     +'<label for="cm">Preferred contact method</label><select id="cm"><option>Phone call</option><option>WhatsApp</option><option>SMS</option><option>Email</option></select>';
@@ -896,14 +881,10 @@ function submitReport(e){
   var anon=state.anon&&k.anon;
   function v(id){var el=$(id);return el?el.value.trim():''}
   if(v('hp'))return false; /* spam trap */
-  if(window.NAMSA_STUDENT&&$('sid')){try{NamsaSSO.assertSameId(v('sid'))}catch(x){return false}}
   if(Date.now()-(state.formT||0)<3000){$('ferr').textContent='Please wait a moment, then tap Submit again.';return false}
   var err=[];
   if(k.subs.length&&!v('sub'))err.push('Choose which option applies.');
-  if(!anon&&ME){
-    if(!v('lv'))err.push('Choose your level.');
-  }
-  else if(!anon){
+  if(!anon){
     if(!v('fn'))err.push('Enter your full name.');
     if(!v('sid'))err.push('Enter your student or member ID.');
     if(!/^[0-9+\s()-]{7,}$/.test(v('ph')))err.push('Enter a valid phone number.');
@@ -938,7 +919,7 @@ function confirmView(){
   +'<h1>Your tracking code</h1><div class="refbox" id="refbox">'+esc(r.ref)+'</div>'
   +'<div class="card"><p><b>Date submitted:</b> '+esc(fmt(r.created))+'</p><p><b>Category:</b> '+esc(r.category)+(r.sub?' ('+esc(r.sub)+')':'')+'</p><p style="margin:0"><b>Current status:</b> '+badge(r.status)+'</p></div>'
   +(r.emergency?'<div class="urgent" style="margin-top:14px"><strong>Emergency?</strong> Call '+phoneLink(C.contact.emergency,'<b>'+esc(C.contact.emergency)+'</b>')+' now.</div>':'')
-  +(ME&&!r.anon?'<div class="note ok">This request is also saved in <a href="#/account"><b>My account</b></a>, so you can follow it any time after you sign in.</div>':'')+'<h3 style="margin-top:20px">How to track it</h3><p>Open <b>Track My Report</b> and enter this tracking code'+(r.anon?'.':' with the last 4 digits of your phone number.')+'</p>'
+  +'<h3 style="margin-top:20px">How to track it</h3><p>Open <b>Track My Report</b> and enter this tracking code'+(r.anon?'.':' with the last 4 digits of your phone number.')+'</p>'
   +(r.email&&C.notify.sendMemberEmails&&!LIVE?'<p class="hint">A confirmation with your tracking code would be emailed to '+esc(r.email)+' (email sending is simulated in this prototype).</p>':'')
   +'<div class="flex"><a class="btn dark" href="#/track" onclick="state.trackRef=\''+esc(r.ref)+'\';state.done=null">Track this report</a><button class="btn ghost" onclick="copyRef()">Copy number</button><button class="btn ghost" onclick="state.done=null;go(\'home\')">Done</button></div></div></section>';
 }
@@ -1000,13 +981,6 @@ async function memberReply(ref){
     try{
       toast('Sending...');
       var packed=await packFiles(vf.files);
-      if(state.trackMode==='mine'){
-        var mr=await sb.rpc('my_reply',{p_ref:ref,p_text:t,p_files:packed});
-        if(mr.error||!mr.data)throw (mr.error||new Error('failed'));
-        toast('Reply sent');await loadMyReqs(false);
-        var ix=(state.myReqs||[]).findIndex(function(x){return x.ref===ref});if(ix>-1)openMine(ix);
-        return;
-      }
       var res=await sb.rpc('member_reply',{p_ref:ref,p_last4:state.track4||'',p_text:t,p_files:packed});
       if(res.error||!res.data)throw (res.error||new Error('failed'));
       toast('Reply sent');
@@ -1104,7 +1078,6 @@ async function restoreSession(){
     state.hasSession=true;
     var ok=await loadStaff(r.data.session.user,false);
     if(ok){var aal=await sb.auth.mfa.getAuthenticatorAssuranceLevel();if(aal.data&&aal.data.currentLevel==='aal2'){SESSION.ok2=true;if(SESSION.role!=='content')await loadReports()}}
-    else{await loadMe();if(ME&&state.justConfirmed){state.justConfirmed=false;toast('Your email is confirmed. Welcome!');location.hash='#/account'}}
   }
 }
 async function loadContent(){
@@ -1117,7 +1090,7 @@ async function loadContent(){
   fixLetterDefaults();
   fixDocsDefaults();
 }
-function doSignOut(){if(LIVE)sb.auth.signOut();SESSION=null;REPORTS=[];LOG=[];state.mfa=null;state.hasSession=false;ME=null;go('admin')}
+function doSignOut(){if(LIVE)sb.auth.signOut();SESSION=null;REPORTS=[];LOG=[];state.mfa=null;state.hasSession=false;go('admin')}
 var _hiddenAt=0;
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){_hiddenAt=Date.now()}
@@ -1161,8 +1134,6 @@ async function refreshReports(){await loadReports();render();toast('Updated')}
 AFTER.admin=function(){
   if(!LIVE||!SESSION||!SESSION.ok2||SESSION.role==='content')return;
   if((state.adminTab==='reports'||state.adminTab==='stats')&&Date.now()-_lastLoad>30000){loadReports().then(function(){if(route()==='admin')render()})}
-  if(state.adminTab==='students'&&state.authSet===undefined)loadAuthSettings().then(function(){if(route()==='admin')render()});
-  if(state.adminTab==='students'&&!state.studentsLoaded){loadStudents().then(function(){if(route()==='admin')render()})}
   if(state.adminTab==='log'&&Date.now()-_lastLog>15000){loadLog().then(function(){if(route()==='admin')render()})}
   if((state.adminTab==='dochist'||state.openReport)&&Date.now()-_lastDocs>15000){loadDocs().then(function(){if(route()==='admin'&&!document.querySelector('.lt'))render()})}
 };
@@ -1215,7 +1186,7 @@ async function openStaffFile(fid){
 }
 async function downloadMemberFile(fid){
   toast('Opening...');
-  var res=state.trackMode==='mine'?await sb.rpc('my_file',{p_ref:state.trackRef,p_fid:fid}):await sb.rpc('get_member_file',{p_ref:state.trackRef,p_last4:state.track4||'',p_fid:fid});
+  var res=await sb.rpc('get_member_file',{p_ref:state.trackRef,p_last4:state.track4||'',p_fid:fid});
   if(res.error||!res.data){toast('Could not open that file. Check your connection and try again.');return}
   fileSheet(res.data.name,res.data.mime,res.data.data);
 }
@@ -1257,8 +1228,7 @@ async function liveTrack(ref,p4){
 async function submitLive(k,anon,v,files,raw,btn){
   try{
     var packed=await packFiles(raw);
-    if(window.NAMSA_STUDENT&&!anon){try{await sb.rpc('register_student',{p_student_id:normStudentId(v('sid')),p_full_name:v('fn'),p_phone:v('ph'),p_programme:v('pg'),p_level:v('lv')})}catch(x){}}
-    var payload={category:k.label,sub:v('sub'),emergency:!!k.emergency,anon:!!anon,name:anon?'Anonymous':(ME?ME.full_name:v('fn')),sid:ME?ME.student_id:v('sid'),phone:ME?(ME.phone||''):v('ph'),email:ME?'':v('em'),programme:ME?(ME.programme||''):v('pg'),level:v('lv')||(ME?(ME.level||''):''),contact:ME?'':v('cm'),descr:v('ds'),amount:v('am'),files:packed};
+    var payload={category:k.label,sub:v('sub'),emergency:!!k.emergency,anon:!!anon,name:anon?'Anonymous':v('fn'),sid:v('sid'),phone:v('ph'),email:v('em'),programme:v('pg'),level:v('lv'),contact:v('cm'),descr:v('ds'),amount:v('am'),files:packed};
     var r=await sb.rpc('submit_report',{payload:payload});
     if(r.error)throw r.error;
     var d=r.data;
@@ -1280,7 +1250,7 @@ VIEWS.admin=function(){
   }
   var role=SESSION.role;
   var tabs=[];
-  if(role==='super'||role==='welfare'){tabs.push(['reports','Requests'],['stats','Welfare statistics'],['dochist','Document history'],['letters','Letter templates'],['students','Student accounts'])}
+  if(role==='super'||role==='welfare'){tabs.push(['reports','Requests'],['stats','Welfare statistics'],['dochist','Document history'],['letters','Letter templates'])}
   if(role==='super'||role==='content'){tabs.push(['people','Executives and committee leaders'],['members','Welfare members'],['pages','Pages'],['gallery','Pictures'],['appearance','Logo and colours'],['contact','Contact details'])}
   if(role==='super'){tabs.push(['settings','Categories and alerts'])}
   if(role==='super'||role==='welfare'){tabs.push(['log','Activity'])}
@@ -2129,211 +2099,11 @@ async function moneyWhatsApp(ref){
   toast('WhatsApp opened. Tap Send there to deliver the message.');render();
 }
 
-/* ---------- student accounts: Student ID + password (checked by Supabase, not by this page) ---------- */
-var ME=null;
-var STUDENT_DOMAIN=(NAMSA_CFG&&NAMSA_CFG.studentDomain)||'students.namsa-pu.invalid';
-function normStudentId(v){return String(v||'').trim().toUpperCase()}
-function studentKey(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
-function studentEmail(v){
-  var box=String((NAMSA_CFG&&NAMSA_CFG.studentMailbox)||'').trim().toLowerCase(),m=box.match(/^([a-z0-9._-]+)@([a-z0-9.-]+\.[a-z]{2,})$/);
-  if(m)return m[1]+'+'+studentKey(v)+'@'+m[2];          /* e.g. namsapu359+pu20210456@gmail.com : mail would only ever reach the committee */
-  return studentKey(v)+'@'+STUDENT_DOMAIN;
-}
-function validStudentId(v){var x=normStudentId(v);return /^[A-Z0-9\/_-]{4,30}$/.test(x)&&studentKey(x).length>=4}
+/* ---------- admin password reset link ---------- */
 function validPassword(p){return typeof p==='string'&&p.length>=8&&p.length<=72&&/[A-Za-z]/.test(p)&&/[0-9]/.test(p)}
-function afterLoginGo(){var to=state.afterLogin;state.afterLogin=null;go(to&&to.indexOf('report')===0?to:'account')}
-function mustChangeView(){
-  return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Choose a new password</h1><div class="note">The Welfare Committee reset your password. For your safety, choose a new one now. You can then continue.</div>'
-    +'<label for="pw1">New password <span class="hint">(at least 8 characters, with letters and numbers)</span></label><input type="password" id="pw1" autocomplete="new-password">'
-    +'<label for="pw2">Confirm new password</label><input type="password" id="pw2" autocomplete="new-password">'
-    +'<div style="margin-top:14px"><button class="btn primary" style="width:100%" onclick="changeMyPassword()">Save new password</button></div></div></section>';
-}
-function legacyStudentEmail(v){return studentKey(v)+'@'+STUDENT_DOMAIN}
-function loginHint(e){
-  var code=String((e&&(e.code||e.error_code))||''),msg=String((e&&e.message)||''),st=e&&e.status,all=code+' '+msg;
-  if(/email_not_confirmed/i.test(code)||/email not confirmed/i.test(msg))return {key:'email_not_confirmed',text:'This account was created but never confirmed. The committee must turn OFF "Confirm email" in Supabase (Authentication, Sign In / Providers, Email) and delete this account (Authentication, Users) so it can be created again.'};
-  if(/invalid_credentials/i.test(code)||/invalid login credentials/i.test(msg))return {key:'invalid_credentials',text:'Wrong student ID or password.'};
-  if(/user_banned/i.test(code)||/banned/i.test(msg))return {key:'user_banned',text:'This account has been blocked. Please contact the Welfare Committee.'};
-  if(st===429||/rate.?limit/i.test(all))return {key:'rate_limit',text:'Too many attempts. Please wait a few minutes and try again.'};
-  return {key:code||('http_'+(st||'error')),text:'We could not sign you in.'};
-}
-function authHint(e){
-  var code=String((e&&(e.code||e.error_code))||''),msg=String((e&&e.message)||''),st=e&&e.status,all=code+' '+msg;
-  if(/signup_disabled/i.test(code)||/signups? (are )?(not allowed|disabled)/i.test(msg))return {key:'signup_disabled',text:'New accounts are switched off. The committee must turn on "Allow new users to sign up" in Supabase (Authentication, Sign In / Providers).'};
-  if(/email_address_invalid/i.test(code)||/(email address|unable to validate email).*(invalid|not valid)|invalid.*email/i.test(msg))return {key:'email_address_invalid',text:'The account name made from your Student ID was refused by the sign-in service.'};
-  if(/user_already_exists|already (been )?registered|already exists/i.test(all))return {key:'exists',text:'That student ID already has an account. Please sign in instead.'};
-  if(/weak_password/i.test(code)||(/password/i.test(msg)&&/(short|weak|at least|characters)/i.test(msg)))return {key:'weak_password',text:'Choose a stronger password (at least 8 characters, with letters and numbers).'};
-  if(st===429||/rate.?limit/i.test(all))return {key:'rate_limit',text:'Too many attempts. Please wait a few minutes and try again.'};
-  return {key:code||('http_'+(st||'error')),text:'We could not create the account.'};
-}
-function hintText(h){return h.key==='exists'||h.key==='weak_password'||h.key==='rate_limit'?h.text:h.text+' (code: '+h.key+')'}
-
-/* ---------- is student sign-up switched on? (read from the sign-in service, no account needed) ---------- */
-async function loadAuthSettings(){
-  try{
-    var r=await fetch(SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:SUPABASE_ANON_KEY}});
-    var j=await r.json();
-    state.authSet={disable_signup:!!j.disable_signup,autoconfirm:!!j.mailer_autoconfirm};
-  }catch(e){state.authSet=null}
-}
-function recheckAuth(){state.authSet=undefined;loadAuthSettings().then(function(){if(route()==='admin'||route()==='register')render()})}
-function signupPanel(){
-  var a=state.authSet;
-  if(a===undefined)return '<div class="card" style="margin-bottom:14px"><p style="margin:0" class="hint">Checking the student sign-up setup...</p></div>';
-  if(a===null)return '<div class="card" style="margin-bottom:14px"><p style="margin:0" class="hint">Could not check the sign-up setup right now.</p><button class="btn ghost small" style="margin-top:8px" onclick="recheckAuth()">Check again</button></div>';
-  function row(ok,label,fix){return '<p style="margin:0 0 10px"><span class="badge '+(ok?'good':'bad')+'">'+(ok?'OK':'Needs fixing')+'</span> <b>'+label+'</b>'+(ok?'':'<br><span class="hint">'+fix+'</span>')+'</p>'}
-  return '<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 10px">Student sign-up setup</h3>'
-    +row(!a.disable_signup,'New accounts are allowed','This is a switch in Supabase, not on this page. Open Supabase, then Authentication, then Sign In / Providers, and turn ON "Allow new users to sign up". Then tap Check again.')
-    +row(!a.autoconfirm,'Email confirmation is ON (students must confirm their email first)','Open Supabase, then Authentication, then Sign In / Providers, then Email, and turn ON "Confirm email". Then tap Check again.')+'<p class="hint" style="margin:0 0 10px">Confirmation emails need a working email sender. Supabase\'s built-in sender only sends a few emails an hour, so for many students set up your own sender (Authentication, SMTP Settings) and set the Site URL to this website (Authentication, URL Configuration).</p>'
-    +'<button class="btn ghost small" onclick="recheckAuth()">Check again</button></div>';
-}
-function signupClosedView(){
-  return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Create your student account</h1><div class="note">Creating new accounts is switched off at the moment. Please contact the Welfare Committee, and try again later.</div><a class="btn dark" href="#/login">Student sign in</a></div></section>';
-}
-AFTER.register=function(){if(state.authSet===undefined&&LIVE)loadAuthSettings().then(function(){if(route()==='register')render()})};
-function noAcct(){return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Student accounts</h1><p>Student accounts are only available on the connected website.</p></div></section>'}
-function loginPrompt(msg){
-  return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Please sign in</h1><p>'+esc(msg)+'</p><div class="flex"><a class="btn primary" href="#/login">Student sign in</a><a class="btn dark" href="#/register">Create an account</a></div></div></section>';
-}
-async function loadMe(){
-  ME=null;return;   /* students are identified by the main portal, so welfare has no accounts of its own */
-  if(!LIVE)return;
-  try{
-    var s0=await sb.auth.getSession(),ses=s0.data&&s0.data.session;if(!ses)return;
-    state.hasSession=true;
-    var cols='student_id,full_name,phone,programme,level,must_change';
-    var q=await sb.from('students').select(cols).eq('user_id',ses.user.id).maybeSingle();
-    if(q.data){ME=q.data;return}
-    var md=(ses.user&&ses.user.user_metadata)||{};
-    if(md.student_id&&md.full_name&&validStudentId(md.student_id)){
-      var rg=await sb.rpc('register_student',{p_student_id:normStudentId(md.student_id),p_full_name:String(md.full_name),p_phone:String(md.phone||''),p_programme:String(md.programme||''),p_level:String(md.level||'')});
-      if(!rg.error){
-        var q2=await sb.from('students').select(cols).eq('user_id',ses.user.id).maybeSingle();
-        if(q2.data){ME=q2.data;state.justConfirmed=true}
-      }else{state.profileErr=errMsg(rg.error)}
-    }
-  }catch(e){}
-}
-function studentSignOut(){
-  if(LIVE)sb.auth.signOut();ME=null;state.hasSession=false;state.myReqs=null;state.myReqsLoaded=false;state.trackMode='code';
-  toast('You are signed out.');go('home');
-}
-VIEWS.login=function(){
-  if(!LIVE)return noAcct();
-  if(ME)return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>You are signed in</h1><p>Signed in as <b>'+esc(ME.student_id)+'</b>.</p><a class="btn dark" href="#/account">Go to My account</a></div></section>';
-  return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Student sign in</h1><form onsubmit="return doStudentLogin(event)">'
-    +'<label for="sl_id">Student ID or email</label><input type="text" id="sl_id" autocomplete="username" autocapitalize="characters" required>'
-    +'<label for="sl_pw">Password</label><input type="password" id="sl_pw" autocomplete="current-password" required>'
-    +'<p id="slerr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn dark" type="submit" style="width:100%">Sign in</button></form>'
-    +'<p style="margin-top:16px">New here? <a href="#/register"><b>Create an account</b></a></p>'
-    +'<p class="hint"><a href="#/forgot">Forgot your password?</a> &middot; <a href="#/check-email">Resend confirmation email</a></p></div></section>';
-};
-async function doStudentLogin(e){
-  e.preventDefault();
-  var b=e.target.querySelector('button'),err=$('slerr');
-  var lk=LS.get('nw_slock',{n:0,until:0});
-  if(lk.until>Date.now()){err.textContent='Too many tries. Please wait 15 minutes and try again.';return false}
-  var raw=$('sl_id').value.trim(),pw=$('sl_pw').value;
-  if(!raw||!pw){err.textContent='Enter your Student ID (or email) and password.';return false}
-  b.disabled=true;err.textContent='';
-  function fail(msg,count){if(count){lk.n=(lk.n||0)+1;if(lk.n>=5){lk.until=Date.now()+15*60000;lk.n=0}LS.set('nw_slock',lk)}err.textContent=msg;b.disabled=false;return false}
-  var email='';
-  if(raw.indexOf('@')>-1){email=raw.toLowerCase()}
-  else{
-    if(!validStudentId(raw))return fail('Enter a valid Student ID, or use your email address.',false);
-    var q=await sb.rpc('student_login_email',{p_student_id:normStudentId(raw)});
-    if(q.error)return fail(errMsg(q.error),false);
-    email=q.data||'';
-    if(!email)return fail('Wrong Student ID or password. If you have not confirmed your email yet, sign in with your email address instead.',true);
-  }
-  var r=await sb.auth.signInWithPassword({email:email,password:pw});
-  if(r.error){
-    var hh=loginHint(r.error);
-    if(hh.key==='invalid_credentials')return fail('Wrong Student ID, email or password.',true);
-    if(hh.key==='email_not_confirmed')return fail('Please confirm your email first. Open the link we sent to your email address. Lost it? Use "Resend confirmation email" below.',false);
-    return fail((hh.key==='rate_limit'||hh.key==='user_banned')?hh.text:hh.text+' (code: '+hh.key+')',false);
-  }
-  LS.set('nw_slock',{n:0,until:0});
-  state.hasSession=true;state.myReqs=null;state.myReqsLoaded=false;
-  await loadMe();
-  if(!ME){toast('Please finish your profile');go('account');return false}
-  sb.rpc('note_signin').then(function(){},function(){});
-  toast('Welcome back');afterLoginGo();return false;
-}
-VIEWS.register=function(){
-  if(!LIVE)return noAcct();
-  if(state.authSet&&state.authSet.disable_signup)return signupClosedView();
-  if(ME)return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>You already have an account</h1><a class="btn dark" href="#/account">Go to My account</a></div></section>';
-  return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Create your student account</h1><p>Use your own Student ID and your own email address. We will email you a link to confirm it. Each Student ID can have only one account.</p><form onsubmit="return doRegister(event)">'
-    +'<label for="rg_id">Student ID</label><input type="text" id="rg_id" autocapitalize="characters" required>'
-    +'<label for="rg_nm">Full name</label><input type="text" id="rg_nm" autocomplete="name" required>'
-    +'<label for="rg_em">Email address <span class="hint">(we send a confirmation link here)</span></label><input type="email" id="rg_em" autocomplete="email" required>'
-    +'<div class="row two"><div><label for="rg_ph">Phone number</label><input type="tel" id="rg_ph" autocomplete="tel" inputmode="tel" required></div><div><label for="rg_lv">Level</label><select id="rg_lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select></div></div>'
-    +'<label for="rg_pg">Programme / department</label><input type="text" id="rg_pg" required>'
-    +'<label for="rg_pw">Password <span class="hint">(at least 8 characters, with letters and numbers)</span></label><input type="password" id="rg_pw" autocomplete="new-password" required>'
-    +'<label for="rg_p2">Confirm password</label><input type="password" id="rg_p2" autocomplete="new-password" required>'
-    +'<p id="rgerr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Create account</button></form>'
-    +'<p style="margin-top:16px">Already have an account? <a href="#/login"><b>Sign in</b></a></p></div></section>';
-};
-async function doRegister(e){
-  e.preventDefault();
-  var b=e.target.querySelector('button'),err=$('rgerr');
-  var id=normStudentId($('rg_id').value),nm=$('rg_nm').value.trim(),em=$('rg_em').value.trim().toLowerCase(),ph=$('rg_ph').value.trim(),lv=$('rg_lv').value,pg=$('rg_pg').value.trim(),pw=$('rg_pw').value,p2=$('rg_p2').value;
-  var m=[];
-  if(!validStudentId(id))m.push('Enter a valid student ID (letters, numbers and / - _ only).');
-  if(nm.length<2)m.push('Enter your full name.');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))m.push('Enter a valid email address.');
-  if(!/^[0-9+\s()-]{7,}$/.test(ph))m.push('Enter a valid phone number.');
-  if(!lv)m.push('Choose your level.');
-  if(!pg)m.push('Enter your programme.');
-  if(!validPassword(pw))m.push('The password needs at least 8 characters, with letters and numbers.');
-  if(pw!==p2)m.push('The two passwords do not match.');
-  if(m.length){err.innerHTML=m.map(esc).join('<br>');return false}
-  b.disabled=true;err.textContent='';
-  var av=await sb.rpc('student_id_available',{p_student_id:id});
-  if(av.error){err.textContent=errMsg(av.error);b.disabled=false;return false}
-  if(av.data===false){err.textContent='That student ID already has an account. Please sign in instead.';b.disabled=false;return false}
-  var su=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:siteUrl(),data:{student_id:id,full_name:nm,phone:ph,programme:pg,level:lv}}});
-  if(su.error){err.textContent=hintText(authHint(su.error));b.disabled=false;return false}
-  if(su.data&&su.data.session){
-    await sb.auth.signOut();
-    err.textContent='Email confirmation is switched off, so this account cannot be used yet. The committee must turn ON "Confirm email" in Supabase. (code: confirm_email_off)';
-    b.disabled=false;return false;
-  }
-  var u=su.data&&su.data.user;
-  if(u&&u.identities&&u.identities.length===0){err.textContent='That email address already has an account. Sign in, use "Forgot your password?", or "Resend confirmation email".';b.disabled=false;return false}
-  state.pendingEmail=em;go('check-email');return false;
-}
-VIEWS['check-email']=function(){
-  if(!LIVE)return noAcct();
-  var em=state.pendingEmail||'';
-  return '<section class="blk"><div class="wrap" style="max-width:480px"><h1>Check your email</h1>'
-    +(em?'<div class="note ok">We sent a confirmation link to <b>'+esc(em)+'</b>. Open it to finish creating your account. It also signs you in.</div>':'<p>Enter your email address and we will send the confirmation link again.</p>')
-    +'<form onsubmit="return doResend(event)"><label for="rs_em">Email address</label><input type="email" id="rs_em" value="'+esc(em)+'" required><p id="rserr" role="alert" style="font-weight:600"></p><button class="btn dark" type="submit" style="width:100%">Resend confirmation email</button></form>'
-    +'<p class="hint" style="margin-top:14px">Nothing arrived? Check your spam folder. The link works only once you open it on this website.</p><p><a href="#/login">Back to sign in</a></p></div></section>';
-};
-async function doResend(e){
-  e.preventDefault();
-  var em=$('rs_em').value.trim().toLowerCase(),out=$('rserr');
-  var r=await sb.auth.resend({type:'signup',email:em,options:{emailRedirectTo:siteUrl()}});
-  if(r.error){var h=authHint(r.error);out.style.color='var(--danger)';out.textContent=(h.key==='rate_limit')?h.text:'We could not send the email right now. Please try again in a few minutes.';return false}
-  out.style.color='var(--go)';out.textContent='If that email has an unconfirmed account, a new link is on its way.';return false;
-}
-VIEWS.forgot=function(){
-  if(!LIVE)return noAcct();
-  return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Forgot your password?</h1><p>Enter the email address you used to create your account. We will email you a link to choose a new password.</p><form onsubmit="return doForgot(event)"><label for="fg_em">Email address</label><input type="email" id="fg_em" required><p id="fgerr" role="alert" style="font-weight:600"></p><button class="btn dark" type="submit" style="width:100%">Send reset link</button></form><p style="margin-top:14px"><a href="#/login">Back to sign in</a></p></div></section>';
-};
-async function doForgot(e){
-  e.preventDefault();
-  var em=$('fg_em').value.trim().toLowerCase(),out=$('fgerr');
-  var r=await sb.auth.resetPasswordForEmail(em,{redirectTo:siteUrl()});
-  out.style.color='var(--go)';
-  out.textContent=(r.error&&authHint(r.error).key==='rate_limit')?'Too many attempts. Please wait a few minutes and try again.':'If that email has an account, a reset link is on its way. Check your spam folder too.';
-  return false;
-}
 VIEWS.recovery=function(){
-  if(!LIVE)return noAcct();
-  if(!state.hasSession)return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Link expired</h1><p>This reset link has expired or was already used.</p><a class="btn dark" href="#/forgot">Send a new link</a></div></section>';
+  if(!LIVE)return VIEWS.admin();
+  if(!state.hasSession)return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Link expired</h1><p>This reset link has expired or was already used.</p><a class="btn dark" href="#/admin">Back to admin sign in</a></div></section>';
   return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Choose a new password</h1><label for="rc1">New password <span class="hint">(at least 8 characters, with letters and numbers)</span></label><input type="password" id="rc1" autocomplete="new-password"><label for="rc2">Confirm new password</label><input type="password" id="rc2" autocomplete="new-password"><p id="rcerr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" style="width:100%;margin-top:10px" onclick="doRecovery()">Save new password</button></div></section>';
 };
 async function doRecovery(){
@@ -2342,140 +2112,7 @@ async function doRecovery(){
   if(a!==b){err.textContent='The two passwords do not match.';return}
   var r=await sb.auth.updateUser({password:a});
   if(r.error){err.textContent='The password could not be changed. The link may have expired. Please request a new one.';return}
-  try{await sb.rpc('note_password_changed')}catch(e){}
-  state.recovery=false;await loadMe();toast('Password changed');go(ME?'account':'login');
-}
-function completeProfileView(){
-  return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Finish your profile</h1><p>Your account is signed in, but the student profile is missing. Fill it in once.</p><form onsubmit="return doCompleteProfile(event)">'
-    +'<label for="cp_id">Student ID</label><input type="text" id="cp_id" autocapitalize="characters" required>'
-    +'<label for="cp_nm">Full name</label><input type="text" id="cp_nm" required>'
-    +'<div class="row two"><div><label for="cp_ph">Phone number</label><input type="tel" id="cp_ph" inputmode="tel" required></div><div><label for="cp_lv">Level</label><select id="cp_lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select></div></div>'
-    +'<label for="cp_pg">Programme / department</label><input type="text" id="cp_pg" required>'
-    +'<p id="cperr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Save</button></form></div></section>';
-}
-async function doCompleteProfile(e){
-  e.preventDefault();
-  var id=normStudentId($('cp_id').value);
-  if(!validStudentId(id)){$('cperr').textContent='Enter a valid student ID.';return false}
-  var rg=await sb.rpc('register_student',{p_student_id:id,p_full_name:$('cp_nm').value.trim(),p_phone:$('cp_ph').value.trim(),p_programme:$('cp_pg').value.trim(),p_level:$('cp_lv').value});
-  if(rg.error){$('cperr').textContent=errMsg(rg.error);return false}
-  await loadMe();afterLoginGo();return false;
-}
-VIEWS.account=function(){
-  if(!LIVE)return noAcct();
-  if(!state.hasSession)return loginPrompt('Sign in to see your requests and send new ones.');
-  if(!ME)return completeProfileView();
-  if(ME.must_change)return mustChangeView();
-  var h='<section class="blk"><div class="wrap" style="max-width:760px"><div class="flex spread"><h1 style="margin:0">My account</h1><button class="btn ghost small" onclick="studentSignOut()">Sign out</button></div>'
-    +'<div class="card" style="margin-top:14px"><p style="margin:0"><b>'+esc(ME.full_name)+'</b></p><p style="margin:0">Student ID: '+esc(ME.student_id)+'</p><p class="hint" style="margin:6px 0 0">Your Student ID cannot be changed. Contact the Welfare Committee if it is wrong.</p></div>'
-    +'<div class="flex" style="margin:14px 0"><a class="btn primary" href="#/report">Request support</a><a class="btn ghost" href="#/report?issue">Report an issue</a></div>'
-    +'<h2>My requests</h2>';
-  if(!state.myReqsLoaded)h+='<p class="hint">Loading your requests...</p>';
-  else if(!(state.myReqs||[]).length)h+='<div class="card"><p style="margin:0">You have no requests yet. Tap <b>Request support</b> to send one.</p></div>';
-  else h+=state.myReqs.map(function(r,i){return '<button class="opt" style="margin-bottom:10px" onclick="openMine('+i+')"><span><b>'+esc(r.category)+(r.sub?' ('+esc(r.sub)+')':'')+'</b><br><span class="hint">'+esc(r.ref)+' &middot; '+esc(fmtDay(new Date(r.created_at).getTime()))+'</span></span><span>'+badge(r.status)+'</span></button>'}).join('');
-  h+='<div id="tres"></div>';
-  h+='<h2 style="margin-top:28px">My details</h2><div class="card"><div class="row two"><div><label for="pf_ph" style="margin-top:0">Phone number</label><input type="tel" id="pf_ph" value="'+esc(ME.phone||'')+'" inputmode="tel"></div><div><label for="pf_lv" style="margin-top:0">Level</label><select id="pf_lv">'+['100','200','300','400','Other'].map(function(x){return '<option'+(ME.level===x?' selected':'')+'>'+x+'</option>'}).join('')+'</select></div></div>'
-    +'<label for="pf_pg">Programme / department</label><input type="text" id="pf_pg" value="'+esc(ME.programme||'')+'"><div style="margin-top:12px"><button class="btn dark small" onclick="saveProfile()">Save details</button></div></div>'
-    +'<h2 style="margin-top:28px">Change password</h2><div class="card"><label for="pw1" style="margin-top:0">New password</label><input type="password" id="pw1" autocomplete="new-password"><label for="pw2">Confirm new password</label><input type="password" id="pw2" autocomplete="new-password"><div style="margin-top:12px"><button class="btn dark small" onclick="changeMyPassword()">Change password</button></div></div>'
-    +'</div></section>';
-  return h;
-};
-AFTER.account=function(){if(LIVE&&state.hasSession&&ME&&!state.myReqsLoaded)loadMyReqs(true)};
-async function loadMyReqs(doRender){
-  var r=await sb.rpc('my_requests');
-  state.myReqs=(r&&r.data)||[];state.myReqsLoaded=true;
-  if(doRender&&route()==='account')render();
-}
-function openMine(i){
-  var x=(state.myReqs||[])[i];if(!x)return;
-  var r2={ref:x.ref,category:x.category,sub:x.sub||'',created:new Date(x.created_at).getTime(),status:x.status,history:x.history||[],messages:x.messages||[],anon:x.anon};
-  state.trackMode='mine';state.trackRef=x.ref;state.track4='';
-  drawTrack(r2);
-  var t=$('tres');if(t&&t.scrollIntoView)t.scrollIntoView({block:'start'});
-}
-async function saveProfile(){
-  var r=await sb.rpc('update_my_profile',{p_phone:$('pf_ph').value,p_programme:$('pf_pg').value,p_level:$('pf_lv').value});
-  if(r.error||!r.data){toast(errMsg(r.error));return}
-  await loadMe();toast('Details saved');render();
-}
-async function changeMyPassword(){
-  var a=$('pw1').value,b=$('pw2').value;
-  if(!validPassword(a)){toast('The password needs at least 8 characters, with letters and numbers.');return}
-  if(a!==b){toast('The two passwords do not match.');return}
-  var r=await sb.auth.updateUser({password:a});
-  if(r.error){toast('The password could not be changed. Sign in again and try once more.');return}
-  $('pw1').value='';$('pw2').value='';
-  try{await sb.rpc('note_password_changed')}catch(e){}
-  if(ME)ME.must_change=false;
-  toast('Password changed');render();
-}
-AFTER.report=function(){
-  if(!ME)return;
-  var lv=document.getElementById('lv');
-  if(lv&&!lv.value&&ME.level)lv.value=ME.level;
-};
-
-/* ---------- admin: student accounts ---------- */
-async function loadStudents(){
-  var a=await sb.rpc('staff_student_list'),b=await sb.rpc('staff_student_events');
-  state.students=(a&&a.data)||[];state.studentEvents=(b&&b.data)||[];state.studentsLoaded=true;
-}
-var EV_LABEL={created:'Created an account',signin:'Signed in',password_changed:'Chose a new password',password_reset:'Password reset by the committee'};
-function agoDays(ts){return ts?(Date.now()-new Date(ts).getTime())/86400000:Infinity}
-ADMIN.students=function(){
-  var q=(state.sq||'').toLowerCase(),isSuper=SESSION&&SESSION.role==='super';
-  var all=state.students||[];
-  var list=all.filter(function(x){return !q||[x.student_id,x.full_name,x.programme,x.level,x.phone].join(' ').toLowerCase().indexOf(q)>-1});
-  var h='<h2>Student accounts</h2>'+signupPanel()
-    +'<div class="note"><b>Email and passwords:</b> every student must confirm their email address before their account works. Passwords are never shown, to anyone. A student who forgets a password uses "Forgot your password?" on the sign-in page and gets an email link.</div>';
-  if(!state.studentsLoaded)return h+'<p class="hint" style="margin-top:14px">Loading...</p>';
-  h+='<div class="stats" style="margin:14px 0"><div class="stat"><b>'+all.length+'</b>Accounts</div>'
-    +'<div class="stat"><b>'+all.filter(function(x){return agoDays(x.last_sign_in_at)<=7}).length+'</b>Signed in (last 7 days)</div>'
-    +'<div class="stat"><b>'+all.filter(function(x){return agoDays(x.created_at)<=7}).length+'</b>Created (last 7 days)</div></div>';
-  h+='<label for="sq" style="margin-top:0">Search</label><input type="text" id="sq" value="'+esc(state.sq||'')+'" placeholder="Student ID, name, programme" oninput="state.sq=this.value;keepFocus(\'sq\')">';
-  if(!list.length)return h+'<div class="card" style="margin-top:14px"><p style="margin:0">No student accounts found.</p></div>';
-  h+='<p class="hint" style="margin:12px 0 6px">'+list.length+' account(s)</p><div class="scroll-x"><table><thead><tr><th>Student ID</th><th>Name</th><th>Email</th><th>Programme / level</th><th>Phone</th><th>Created</th><th>Last signed in</th><th>Requests</th></tr></thead><tbody>'
-    +list.map(function(x){return '<tr><td><b>'+esc(x.student_id)+'</b></td><td>'+esc(x.full_name)+'</td><td>'+esc(x.email||'')+' '+(x.email_confirmed?'<span class="badge good">Confirmed</span>':'<span class="badge warn">Not confirmed</span>')+'</td><td>'+esc(x.programme||'')+(x.level?' / '+esc(x.level):'')+'</td><td>'+(x.phone?phoneLink(x.phone):'')+'</td><td>'+esc(fmtDay(new Date(x.created_at).getTime()))+'</td><td>'+(x.last_sign_in_at?esc(fmt(new Date(x.last_sign_in_at).getTime())):'<span class="hint">Never</span>')+'</td><td>'+esc(x.requests||0)+'</td></tr>'}).join('')+'</tbody></table></div>';
-  var ev=state.studentEvents||[];
-  h+='<h2 style="margin-top:28px">Recent account activity</h2>';
-  h+=ev.length?'<div class="scroll-x"><table><thead><tr><th>When</th><th>Student</th><th>What happened</th></tr></thead><tbody>'+ev.slice(0,100).map(function(e){return '<tr><td>'+esc(fmt(new Date(e.at).getTime()))+'</td><td><b>'+esc(e.student_id)+'</b>'+(e.name?'<br><span class="hint">'+esc(e.name)+'</span>':'')+'</td><td>'+esc(EV_LABEL[e.event]||e.event)+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="card"><p style="margin:0">No activity yet.</p></div>';
-  return h;
-};
-function resetStudentPw(sid){
-  if(!SESSION||SESSION.role!=='super'){toast('Only the Super Administrator can do this.');return}
-  var st=(state.students||[]).filter(function(x){return x.student_id===sid})[0]||{student_id:sid,full_name:''};
-  var old=document.getElementById('pwdlg');if(old)old.remove();
-  var d=document.createElement('div');d.className='lb pd';d.id='pwdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Reset password');
-  d.innerHTML='<div class="pcard" style="max-width:440px"><h2 style="margin:0 0 6px">Reset password?</h2><p style="margin:0 0 10px">Student: <b>'+esc(st.full_name||'')+'</b> (ID '+esc(sid)+')</p><p class="hint" style="margin:0 0 12px">A strong temporary password will be created and shown once. The student must choose a new password the next time they sign in.</p><div class="flex"><button class="btn primary" id="pwgo" onclick="doResetPw(\''+esc(sid)+'\')">Reset password</button><button class="btn ghost" onclick="document.getElementById(\'pwdlg\').remove()">Cancel</button></div></div>';
-  d.addEventListener('click',function(e){if(e.target===d)d.remove()});
-  document.body.appendChild(d);
-}
-async function doResetPw(sid){
-  var go=document.getElementById('pwgo');if(go)go.disabled=true;
-  var r=await sb.functions.invoke('reset-student-password',{body:{student_id:sid}});
-  if(r.error||!r.data||!r.data.ok||!r.data.password){
-    var o=document.getElementById('pwdlg');if(o)o.remove();
-    toast('The password could not be reset. The reset function may not be set up yet (see the guide).');return;
-  }
-  showTempPw(sid,r.data.password);loadStudents().then(function(){if(route()==='admin')render()});
-}
-function showTempPw(sid,pw){
-  var st=(state.students||[]).filter(function(x){return x.student_id===sid})[0]||{student_id:sid,full_name:'',phone:''};
-  var old=document.getElementById('pwdlg');if(old)old.remove();
-  var d=document.createElement('div');d.className='lb pd';d.id='pwdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Temporary password');
-  var msg='Hello '+(st.full_name||'')+', your NAMSA-PU Welfare Portal password has been reset. Student ID: '+sid+'. Temporary password: '+pw+'. Please sign in at '+siteUrl()+' and choose a new password straight away.';
-  d.innerHTML='<div class="pcard" style="max-width:440px;text-align:center"><h2 style="margin:0 0 6px">Password reset</h2><p class="hint" style="margin:0 0 10px">Temporary password for <b>'+esc(st.full_name||sid)+'</b>. It is shown only now. Copy it or send it, then close this window.</p>'
-    +'<div class="refbox" id="tmppw" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em">'+esc(pw)+'</div>'
-    +'<div class="flex" style="justify-content:center"><button class="btn primary" onclick="copyTempPw()">Copy password</button>'+(st.phone?'<button class="btn dark" onclick="waTempPw(\''+esc(sid)+'\')">Send on WhatsApp</button>':'')+'</div>'
-    +'<p class="hint" style="margin-top:12px">The student will be asked to choose a new password at their next sign-in.</p><button class="btn ghost" style="width:100%;margin-top:8px" onclick="document.getElementById(\'pwdlg\').remove()">Close</button></div>';
-  d._msg=msg;d._sid=sid;d._pw=pw;
-  document.body.appendChild(d);
-}
-function copyTempPw(){var d=document.getElementById('pwdlg');if(!d)return;try{navigator.clipboard.writeText(d._pw).then(function(){toast('Copied')},function(){toast('Press and hold the password to copy it')})}catch(e){toast('Press and hold the password to copy it')}}
-function waTempPw(sid){
-  var d=document.getElementById('pwdlg'),st=(state.students||[]).filter(function(x){return x.student_id===sid})[0];
-  if(!d||!st||!st.phone)return;
-  window.open('https://wa.me/'+waNum(st.phone)+'?text='+encodeURIComponent(d._msg),'_blank','noopener');
+  state.recovery=false;toast('Password changed');go('admin');
 }
 function getR(ref){return REPORTS.filter(function(x){return x.ref===ref})[0]}
 async function setStatus(ref){
@@ -2689,7 +2326,6 @@ function restoreBackup(){
 
 /* theme follows device; start */
 async function boot(){
-  if(window.top!==window.self&&window.NAMSA_MANUAL){   /* student pages stay inside the portal, under its NAMSA-PU bar */try{window.top.location=window.self.location}catch(e){document.body.innerHTML=''}return}
   if(!location.hash)location.replace('#/home');
   if(CONFIG_ERR){var pe=$('protoBanner');if(pe){pe.style.display='';pe.style.background='#fdecea';pe.style.color='#7a0f0a';pe.innerHTML='<div class="wrap"><b>The website could not connect to its database.</b> Please do not submit a request right now. Call the welfare numbers instead, or try again later.</div>'}}
   if(LIVE){
@@ -2699,8 +2335,7 @@ async function boot(){
   }
   render();
 }
-VIEWS.login=VIEWS.register=VIEWS.account=VIEWS.forgot=VIEWS['check-email']=function(){return VIEWS.report()};
-document.addEventListener('namsa-ready',function(){render()});
+VIEWS.login=VIEWS.register=VIEWS.account=function(){return VIEWS.report()};   /* old links open the request form */
 document.addEventListener('click',function(e){
   var a=e.target.closest&&e.target.closest('a[href^="#/"]');
   if(a&&!e.defaultPrevented){e.preventDefault();location.replace(a.getAttribute('href'))}
