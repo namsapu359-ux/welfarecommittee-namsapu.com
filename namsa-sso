@@ -179,6 +179,7 @@ const NamsaSSO = (() => {
   }
   function prepare(el) {
     if (el.dataset.namsaGuard) return; el.dataset.namsaGuard = "1";
+    if (el.hasAttribute("data-namsa-nofill")) return;   // the student types this one; it is checked when they tap Continue
     if (!el.value && current) { el.value = current.label; el.dispatchEvent(new Event("input", { bubbles: true })); }
     const check = () => { const v = norm(el.value); if (v && current && v !== norm(current.id)) signOutAndBlock(MISMATCH, true); };
     el.addEventListener("change", check); el.addEventListener("blur", check);
