@@ -15,7 +15,8 @@
 </style>
 </head>
 <body>
-<a class="back" href="https://namsapu.com/" target="_top">&lsaquo; Back to committees</a>
+<a class="back" id="back" href="https://namsapu.com/" target="_top">&lsaquo; Back to committees</a>
+<script>if(window.parent!==window)document.getElementById("back").remove()</script>
 <div class="box" id="box"><div class="spin"></div><b id="msg">Signing you in…</b></div>
 <script>
 /* ===== This committee's Supabase project: must match namsa-sso.js ===== */
