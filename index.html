@@ -370,8 +370,8 @@ footer.foot a{color:var(--brand)}
 <body>
 <a class="skip" href="#app">Skip to content</a>
 <div class="proto" id="protoBanner" role="note"><div class="wrap"><span aria-hidden="true">&#9888;</span><span><b>Design prototype.</b> Everything you enter is saved only on this device and is not sent to anyone. Before real use, the site must be connected to a secure server (see the setup plan).</span></div></div>
-<div class="adtop" id="adtop" style="display:none"></div>
-<div style="background:var(--surface);padding:6px 18px"><a class="btn ghost small" href="https://namsapu.com/" target="_top">&lsaquo; Back to committees</a></div>
+<div id="backBar" style="background:var(--surface);padding:6px 18px"><a class="btn ghost small" href="https://namsapu.com/" target="_top">&lsaquo; Back to committees</a></div>
+<script>if(window.parent!==window)document.getElementById('backBar').remove()</script>
 <header class="top">
   <div class="wrap">
     <div class="bar">
@@ -702,7 +702,6 @@ function heroArt(){
 function drawNav(){
   var r=route();
   var h=NAV.map(function(n){return '<a href="#/'+n[0]+'"'+(r===n[0]?' class="active" aria-current="page"':'')+'>'+esc(n[1])+'</a>'}).join('');
-  if(LIVE)h+='<a href="#/account"'+(['account','login','register'].indexOf(r)>-1?' class="active" aria-current="page"':'')+'>'+(ME?'My account':'Student sign in')+'</a>';
   h+='<a class="cta alt" href="#/report?issue">Report an issue</a><a class="cta" href="#/report">Request support</a>';
   $('nav').innerHTML=h;
   $('nav').classList.remove('open');$('menuBtn').setAttribute('aria-expanded','false');
@@ -851,8 +850,9 @@ VIEWS.contact=function(){return '<section class="blk"><div class="wrap"><h1>Cont
 /* ---------- report form ---------- */
 VIEWS.report=function(){
   if(state.done)return confirmView();
-  if(LIVE&&ME&&ME.must_change)return mustChangeView();
-  if(LIVE&&!ME){state.afterLogin=(location.hash||'#/report').replace('#/','');return state.hasSession?completeProfileView():loginPrompt('To send a request or report an issue you need a student account. Create one once, then you can report any time.')}
+  var st=window.NAMSA_STUDENT;
+  if(LIVE&&!st)return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Request support</h1><p>Please open this committee from the NAMSA-PU portal.</p></div></section>';
+  if(st&&!state.idOk)return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Enter your student ID to continue</h1><p>Use the same student ID you signed in with. A different one signs you out of this committee.</p><form onsubmit="return confirmId(event)" novalidate><label for="gate_id">Student ID</label><input type="text" id="gate_id" data-namsa-nofill autocapitalize="characters" autocomplete="off"><p id="gerr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Continue</button></form></div></section>';
   if(!state.cat){
     if(location.hash.indexOf('?issue')>-1){var f=C.categories.filter(function(k){return /issue/i.test(k.label)})[0];if(f){state.cat=f.id;return VIEWS.report()}}
     return '<section class="blk"><div class="wrap" style="max-width:640px"><h1>Request support</h1><p>What do you need help with?</p><div class="opts">'
@@ -874,7 +874,7 @@ VIEWS.report=function(){
     +'<label for="lv">Your level</label><select id="lv" required><option value="">Choose your level</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select>';
   }
   else{
-    h+='<div class="row two"><div><label for="fn">Full name</label><input type="text" id="fn" autocomplete="name" required></div><div><label for="sid">Student / member ID</label><input type="text" id="sid" required></div></div>'
+    h+='<div class="row two"><div><label for="fn">Full name</label><input type="text" id="fn" autocomplete="name" value="'+esc((window.NAMSA_STUDENT||{}).name||'')+'"'+((window.NAMSA_STUDENT||{}).name?' readonly':'')+' required></div><div><label for="sid">Student / member ID</label><input type="text" id="sid" value="'+esc((window.NAMSA_STUDENT||{}).label||'')+'" required></div></div>'
     +'<div class="row two"><div><label for="ph">Phone number</label><input type="tel" id="ph" autocomplete="tel" inputmode="tel" required></div><div><label for="em">Email <span class="hint">(to receive your tracking code)</span></label><input type="email" id="em" autocomplete="email"></div></div>'
     +'<div class="row two"><div><label for="pg">Programme / department</label><input type="text" id="pg" required></div><div><label for="lv">Level / class</label><select id="lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select></div></div>'
     +'<label for="cm">Preferred contact method</label><select id="cm"><option>Phone call</option><option>WhatsApp</option><option>SMS</option><option>Email</option></select>';
@@ -887,6 +887,13 @@ VIEWS.report=function(){
   h+='<p id="ferr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Submit request</button></form></div></section>';
   return h;
 };
+function confirmId(e){
+  e.preventDefault();
+  var v=$('gate_id').value.trim();
+  if(!v){$('gerr').textContent='Enter your student ID.';return false}
+  try{NamsaSSO.assertSameId(v)}catch(x){return false}
+  state.idOk=true;render();return false;
+}
 function pickCat(id){state.cat=id;state.sub='';state.anon=false;render()}
 function backCat(){state.cat=null;render()}
 function toggleAnon(v){state.anon=v;render()}
@@ -897,6 +904,7 @@ function submitReport(e){
   var anon=state.anon&&k.anon;
   function v(id){var el=$(id);return el?el.value.trim():''}
   if(v('hp'))return false; /* spam trap */
+  if(window.NAMSA_STUDENT&&$('sid')){try{NamsaSSO.assertSameId(v('sid'))}catch(x){return false}}
   if(Date.now()-(state.formT||0)<3000){$('ferr').textContent='Please wait a moment, then tap Submit again.';return false}
   var err=[];
   if(k.subs.length&&!v('sub'))err.push('Choose which option applies.');
@@ -1257,6 +1265,7 @@ async function liveTrack(ref,p4){
 async function submitLive(k,anon,v,files,raw,btn){
   try{
     var packed=await packFiles(raw);
+    if(window.NAMSA_STUDENT&&!anon){try{await sb.rpc('register_student',{p_student_id:normStudentId(v('sid')),p_full_name:v('fn'),p_phone:v('ph'),p_programme:v('pg'),p_level:v('lv')})}catch(x){}}
     var payload={category:k.label,sub:v('sub'),emergency:!!k.emergency,anon:!!anon,name:anon?'Anonymous':(ME?ME.full_name:v('fn')),sid:ME?ME.student_id:v('sid'),phone:ME?(ME.phone||''):v('ph'),email:ME?'':v('em'),programme:ME?(ME.programme||''):v('pg'),level:v('lv')||(ME?(ME.level||''):''),contact:ME?'':v('cm'),descr:v('ds'),amount:v('am'),files:packed};
     var r=await sb.rpc('submit_report',{payload:payload});
     if(r.error)throw r.error;
@@ -1280,7 +1289,7 @@ VIEWS.admin=function(){
   var role=SESSION.role;
   var tabs=[];
   if(role==='super'||role==='welfare'){tabs.push(['reports','Requests'],['stats','Welfare statistics'],['dochist','Document history'],['letters','Letter templates'],['students','Student accounts'])}
-  if(role==='super'||role==='content'){tabs.push(['people','Executives and committee leaders'],['members','Welfare members'],['pages','Pages'],['gallery','Pictures'],['ads','Advertisements'],['appearance','Logo and colours'],['contact','Contact details'])}
+  if(role==='super'||role==='content'){tabs.push(['people','Executives and committee leaders'],['members','Welfare members'],['pages','Pages'],['gallery','Pictures'],['appearance','Logo and colours'],['contact','Contact details'])}
   if(role==='super'){tabs.push(['settings','Categories and alerts'])}
   if(role==='super'||role==='welfare'){tabs.push(['log','Activity'])}
   if(role==='super'){tabs.push(['backup','Backup'])}
@@ -2195,7 +2204,8 @@ function loginPrompt(msg){
   return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Please sign in</h1><p>'+esc(msg)+'</p><div class="flex"><a class="btn primary" href="#/login">Student sign in</a><a class="btn dark" href="#/register">Create an account</a></div></div></section>';
 }
 async function loadMe(){
-  ME=null;if(!LIVE)return;
+  ME=null;return;   /* students are identified by the main portal, so welfare has no accounts of its own */
+  if(!LIVE)return;
   try{
     var s0=await sb.auth.getSession(),ses=s0.data&&s0.data.session;if(!ses)return;
     state.hasSession=true;
@@ -2687,7 +2697,7 @@ function restoreBackup(){
 
 /* theme follows device; start */
 async function boot(){
-  if(window.top!==window.self&&(window.NAMSA_MANUAL||!window.NamsaSSO)){try{window.top.location=window.self.location}catch(e){document.body.innerHTML=''}return}
+  if(window.top!==window.self&&window.NAMSA_MANUAL){   /* student pages stay inside the portal, under its NAMSA-PU bar */try{window.top.location=window.self.location}catch(e){document.body.innerHTML=''}return}
   if(!location.hash)location.hash='#/home';
   if(CONFIG_ERR){var pe=$('protoBanner');if(pe){pe.style.display='';pe.style.background='#fdecea';pe.style.color='#7a0f0a';pe.innerHTML='<div class="wrap"><b>The website could not connect to its database.</b> Please do not submit a request right now. Call the welfare numbers instead, or try again later.</div>'}}
   if(LIVE){
@@ -2697,6 +2707,8 @@ async function boot(){
   }
   render();
 }
+VIEWS.login=VIEWS.register=VIEWS.account=VIEWS.forgot=VIEWS['check-email']=function(){return VIEWS.report()};
+document.addEventListener('namsa-ready',function(){render()});
 boot();
 </script>
 </body>
