@@ -680,7 +680,7 @@ document.addEventListener('click',bumpIdle);document.addEventListener('keydown',
 /* ---------- routing ---------- */
 var NAV=[['home','Home'],['about','About'],['executives','Executives'],['committee','Committee'],['standing-orders','Standing Orders'],['track','Track My Report'],['contact','Contact']];
 var state={authSet:undefined,hasSession:false,trackMode:'code',myReqs:null,myReqsLoaded:false,students:null,studentsLoaded:false,sq:'',sel:{},cat:null,sub:'',anon:false,adminTab:'reports',openReport:null,filter:{q:'',cat:'',status:''},done:null,trackRef:null,edit:{}};
-function go(r){if(location.hash==='#/'+r){render()}else{location.hash='#/'+r}}
+function go(r){if(location.hash==='#/'+r){render()}else{location.replace('#/'+r)}}
 function route(){return (location.hash.replace('#/','')||'home').split('?')[0]}
 function toggleNav(){var n=$('nav'),b=$('menuBtn');var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o)}
 function applyBrand(){
@@ -852,7 +852,6 @@ VIEWS.report=function(){
   if(state.done)return confirmView();
   var st=window.NAMSA_STUDENT;
   if(LIVE&&!st)return '<section class="blk"><div class="wrap" style="max-width:520px"><h1>Request support</h1><p>Please open this committee from the NAMSA-PU portal.</p></div></section>';
-  if(st&&!state.idOk)return '<section class="blk"><div class="wrap" style="max-width:460px"><h1>Enter your student ID to continue</h1><p>Use the same student ID you signed in with. A different one signs you out of this committee.</p><form onsubmit="return confirmId(event)" novalidate><label for="gate_id">Student ID</label><input type="text" id="gate_id" data-namsa-nofill autocapitalize="characters" autocomplete="off"><p id="gerr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Continue</button></form></div></section>';
   if(!state.cat){
     if(location.hash.indexOf('?issue')>-1){var f=C.categories.filter(function(k){return /issue/i.test(k.label)})[0];if(f){state.cat=f.id;return VIEWS.report()}}
     return '<section class="blk"><div class="wrap" style="max-width:640px"><h1>Request support</h1><p>What do you need help with?</p><div class="opts">'
@@ -874,9 +873,9 @@ VIEWS.report=function(){
     +'<label for="lv">Your level</label><select id="lv" required><option value="">Choose your level</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select>';
   }
   else{
-    h+='<div class="row two"><div><label for="fn">Full name</label><input type="text" id="fn" autocomplete="name" value="'+esc((window.NAMSA_STUDENT||{}).name||'')+'"'+((window.NAMSA_STUDENT||{}).name?' readonly':'')+' required></div><div><label for="sid">Student / member ID</label><input type="text" id="sid" value="'+esc((window.NAMSA_STUDENT||{}).label||'')+'" required></div></div>'
+    h+='<div class="row two"><div><label for="fn">Full name</label><input type="text" id="fn" autocomplete="name" value="'+esc((window.NAMSA_STUDENT||{}).name||'')+'"'+' required></div><div><label for="sid">Student / member ID</label><input type="text" id="sid" value="'+esc((window.NAMSA_STUDENT||{}).label||'')+'" required></div></div>'
     +'<div class="row two"><div><label for="ph">Phone number</label><input type="tel" id="ph" autocomplete="tel" inputmode="tel" required></div><div><label for="em">Email <span class="hint">(to receive your tracking code)</span></label><input type="email" id="em" autocomplete="email"></div></div>'
-    +'<div class="row two"><div><label for="pg">Programme / department</label><input type="text" id="pg" required></div><div><label for="lv">Level / class</label><select id="lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select></div></div>'
+    +'<div class="row two"><div><label for="pg">Programme / department</label><input type="text" id="pg" required></div><div><label for="lv">Class / level</label><select id="lv" required><option value="">Choose</option><option>100</option><option>200</option><option>300</option><option>400</option><option>Other</option></select></div></div>'
     +'<label for="cm">Preferred contact method</label><select id="cm"><option>Phone call</option><option>WhatsApp</option><option>SMS</option><option>Email</option></select>';
   }
   h+='<label for="ds">Describe the situation <span class="hint">(share only what we need)</span></label><textarea id="ds" required></textarea>';
@@ -887,13 +886,6 @@ VIEWS.report=function(){
   h+='<p id="ferr" role="alert" style="color:var(--danger);font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Submit request</button></form></div></section>';
   return h;
 };
-function confirmId(e){
-  e.preventDefault();
-  var v=$('gate_id').value.trim();
-  if(!v){$('gerr').textContent='Enter your student ID.';return false}
-  try{NamsaSSO.assertSameId(v)}catch(x){return false}
-  state.idOk=true;render();return false;
-}
 function pickCat(id){state.cat=id;state.sub='';state.anon=false;render()}
 function backCat(){state.cat=null;render()}
 function toggleAnon(v){state.anon=v;render()}
@@ -2698,7 +2690,7 @@ function restoreBackup(){
 /* theme follows device; start */
 async function boot(){
   if(window.top!==window.self&&window.NAMSA_MANUAL){   /* student pages stay inside the portal, under its NAMSA-PU bar */try{window.top.location=window.self.location}catch(e){document.body.innerHTML=''}return}
-  if(!location.hash)location.hash='#/home';
+  if(!location.hash)location.replace('#/home');
   if(CONFIG_ERR){var pe=$('protoBanner');if(pe){pe.style.display='';pe.style.background='#fdecea';pe.style.color='#7a0f0a';pe.innerHTML='<div class="wrap"><b>The website could not connect to its database.</b> Please do not submit a request right now. Call the welfare numbers instead, or try again later.</div>'}}
   if(LIVE){
     var pb=$('protoBanner');if(pb)pb.style.display='none';
@@ -2709,6 +2701,10 @@ async function boot(){
 }
 VIEWS.login=VIEWS.register=VIEWS.account=VIEWS.forgot=VIEWS['check-email']=function(){return VIEWS.report()};
 document.addEventListener('namsa-ready',function(){render()});
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a[href^="#/"]');
+  if(a&&!e.defaultPrevented){e.preventDefault();location.replace(a.getAttribute('href'))}
+});
 boot();
 </script>
 </body>
